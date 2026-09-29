@@ -1,0 +1,128 @@
+Welcome to the SuberTube wiki!
+ได้ครับ ทำทั้งสองอย่าง เริ่มจากเขียนไฟล์พร้อมใช้ลงเครื่อง
+เสร็จครบทั้ง 4 ไฟล์พร้อมใช้
+
+## 📦 ไฟล์ที่เตรียมไว้
+
+| ไฟล์ | วางที่ | สรุปเนื้อหา |
+| --- | --- | --- |
+| `android-build.yml` | `.github/workflows/android-build.yml` | 3 jobs: **Validate** (Secret scan + Forbidden domain scan + URL boundary allowlist + preflight) → **Build** (APK + SHA256 + artifact) → **Release** ที่ใช้ `environment: production` + Required reviewers — workflow **หยุดรอคุณกด Approve เอง** ไม่มีปล่อยอัตโนมัติ ไม่ต้องลงนาม GPG |
+| `_headers` | `web/public/_headers` | CSP ครบทุก token ที่ `security-preflight.mjs` ตรวจ (default-src/script-src/style-src/connect-src 'self', frame-src youtube.com, object-src 'none', frame-ancestors 'none' ฯลฯ) — ห้ามแก้ token เด็ดขาด |
+| `cleanup-repo.sh` | รันบน clone local | 6 ขั้นตอนอัตโนมัติ: ลบไฟล์ซ้ำ/IDE/malformed tree 17 รายการ → ย้ายไฟล์เข้า `android/`, `web/public/`, `assets/` → รวบ BUILD/RELEASE เข้า `docs/05-release/` → ใส่ workflow+`_headers` → **RE-SCAN ตรวจซ้ำ** (ต้องเหลือ 0 ไฟล์พิการ + URL ทั้งหมดใน allowlist) → สรุปให้คุณตรวจก่อน commit — สคริปต์ไม่ commit/push แทนคุณ |
+| `CLEANUP-MANIFEST-REVISED-2026-09-29.md` | วางใน repo หรือ issue | แก้ 3 จุดคลาดเคลื่อนจาก issue #12 ชัดเจน: ① ลบ `README (1).md` ออก (ไม่มีจริง) ② ลบไฟล์ `Deploying...` ทั้งสองออก (ไม่มีจริง มีแค่ `CI & Debug APK` 1 ไฟล์) ③ แก้ malformed tree 16 → **17 รายการ** พร้อมบทเรียน "Manifest ต้องสร้างจากการสแกนจริงเท่านั้น" |
+
+## ▶️ ลำดับใช้งานแนะนำ
+
+```bash
+git clone https://github.com/bagproclub/SuberTube.git && cd SuberTube
+bash /mnt/agents/output/cleanup-repo.sh     # รัน แล้วตรวจ git status ด้วยตา
+git commit -m 'chore: repo cleanup to canonical structure (manifest 2026-09-29)'
+git push
+```
+
+แล้วตั้งค่า approval ครั้งเดียว: **Settings → Environments → New `production` → ✔ Required reviewers = บัญชีคุณ** — จากนั้นทุก release จะรอคุณกด Approve ในแท็บ Actions
+
+**ข้อควรตัดสินใจก่อนรัน (GAP ค้างจาก Manifest ฉบับแก้):**
+1. `src/server.js`, `url-safety.js`, `providers/malwarebytes.js` ที่ package.json อ้างถึง — มีในเครื่อง local ไหม ส่งเพิ่มหรือลบออกจาก package.json
+2. `styles.css` หาย — สร้างใหม่หรือแก้ HTML
+CLEANUP MANIFEST — REVISED (แก้ 3 จุดคลาดเคลื่อนจากฉบับ issue #12)
+
+> วันที่สแกนจริง: 29 กันยายน 2026 (GitHub API, tree 59 entries, อ่านเนื้อไฟล์ระดับโค้ด)
+หลักการ: Human Review Workflow ตาม issue #13 — ผู้ใช้อนุมัติก่อนปล่อยทุกขั้น
+ฉบับนี้แทนที่ Manifest ต้นฉบับใน issue #12 ซึ่งมีข้อมูลคลาดเคลื่อน 3 จุด (ดูข้อ 0)
+
+---
+
+0. รายการแก้ไขจากฉบับเดิม (FAIL → PASS ของเอกสาร Manifest เอง)
+
+จุด	ฉบับเดิม (issue #12)	ของจริงใน repo	แก้เป็น	
+0.1	อ้างถึง `README (1).md` อยู่ใน repo และจะรวมเข้า README.md	ไม่มีไฟล์นี้ใน repo (tree 59 รายการ ไม่ปรากฏ)	ลบรายการออกจาก Manifest — README.md มีอยู่แล้ว 1 ฉบับ ไม่ต้อง merge	
+0.2	อ้างถึงไฟล์ซ้ำ `Deploying GitHub Actions Workflow to Repository` และ `...to SuberTube Repository` (SHA เดียวกัน)	ไม่มีทั้งสองไฟล์ — ไฟล์ workflow เอกสารที่มีจริงคือ `CI & Debug APK` เพียง 1 ไฟล์	ลบรายการ DELETE คู่นี้ออก; `CI & Debug APK` ย้ายเข้า `docs/02-workflow/` แทน	
+0.3	malformed tree จำนวน 16 รายการ	17 รายการ (16 tree + 1 blob 5,982 bytes ที่เป็น workflow สมบูรณ์)	แก้เลขเป็น 17; blob เก็บเนื้อเป็น `.github/workflows/android-build.yml` ก่อนลบ	
+
+บทเรียน: Manifest ต้องสร้างจากการสแกนจริงทุกครั้ง ห้ามอ้างจากความจำ — หลักฐานคือ tree จาก GitHub API วันที่ 2026-09-29
+
+---
+
+1. ผลการตรวจสอบ (Evidence รอบนี้)
+
+1.1 SECRET CHECK — ✅ PASS
+ไม่มีค่าลับใน `gradle.properties`, `package.json`, `MainActivity.java`, `app.js`, `index (1).html`, tools ทั้ง 3 ไฟล์
+
+1.2 DUPLICATE — 🔴 FAIL (เหลือ 1 คู่จริง)
+
+ไฟล์ A	ไฟล์ B	หลักฐาน	
+`app.js`	`app.js (1)`	ขนาด 17,789 bytes เท่ากันเป๊ะ (ตรวจสอบแล้ว)	
+
+1.3 MALFORMED TREE — 🔴 FAIL (17 รายการ)
+- 16 entries ชนิด tree + 1 blob (5,982 bytes) ชื่อเริ่มด้วย `name: SuberTube Android Build\n\non:\n...`
+- สาเหตุ: วางเนื้อ workflow YAML ลงช่องชื่อไฟล์ตอนอัปโหลดผ่าน web UI
+- การกระทำ: เก็บเนื้อ blob → สร้าง `.github/workflows/android-build.yml` ใหม่ (ฉบับ Human Approval) → ลบ 17 รายการ
+
+1.4 FOREIGN / INVISIBLE — 🔴 FAIL (8 ไฟล์)
+`workspace.xml`, `misc.xml`, `modules.xml`, `markdown.xml`, `deviceManager.xml`, `deviceStreaming.xml` (117 KB — สแกนแล้วเป็น device streaming config มาตรฐาน ไม่มี credentials), `SuberTube-Source-Final-2026-09-25.iml.xml`, `_ (1).gitignore`
+
+1.5 TREE GAP — 🟡 WARNING (ยังคงเดิม)
+`package.json` อ้าง `src/server.js`, `src/url-safety.js`, `src/providers/malwarebytes.js` ไม่มีใน repo — ต้องตัดสินใจ: (ก) ส่งไฟล์จากเครื่อง local เข้า repo หรือ (ข) ลบออกจาก package.json (รอผู้ใช้ตอบ ห้ามเดา — กฎ No Guess #1)
+`styles.css` ที่ index.html อ้างถึงไม่มี — ต้องสร้างใหม่หรือแก้ HTML (รอผู้ใช้ตอบ)
+
+---
+
+2. ตารางจัดการไฟล์ (แก้แล้ว — สอดคล้องกับของจริง)
+
+DELETE (ลบถาวร — ต้องอนุมัติจากผู้ใช้)
+
+ไฟล์	เหตุผล	
+`app.js (1)`	เนื้อซ้ำ `app.js` เป๊ะ	
+17 entries ชื่อยาว `name: SuberTube Android Build…`	Malformed tree — เนื้อ blob สร้างเป็น workflow ใหม่แล้ว	
+`workspace.xml`, `misc.xml`, `modules.xml`, `markdown.xml`, `deviceManager.xml`	ไฟล์ IDE	
+`deviceStreaming.xml`	ไฟล์ IDE (สแกนแล้ว ไม่มี credentials)	
+`SuberTube-Source-Final-2026-09-25.iml.xml`	ไฟล์โมดูล IDE	
+`_ (1).gitignore`	รวมเข้า `.gitignore` แล้ว	
+`build.gradle (1).kts`	stub ซ้ำ — ใช้ `build.gradle.kts` (611 bytes) ฉบับเดียว	
+`BUILD.md`, `BUILD-APK.md`	รวบเข้า `docs/05-release/BUILD.md`	
+`RELEASE-CONTENTS.md`, `RELEASE-CONTROL.md`, `RELEASE-GATE.md`, `RELEASE-SHA256SUMS.txt`	รวบเข้า `docs/05-release/RELEASE.md`	
+
+REPLACE / ย้ายตำแหน่ง
+
+ไฟล์เดิม	ใหม่	
+`index (1).html`	`web/public/index.html`	
+`app.js`	`web/public/app.js`	
+`subertube-project-reference.png.jpg`	`assets/subertube-project-reference.jpg`	
+`MainActivity.java`	`android/app/src/main/java/com/subertube/app/MainActivity.java`	
+`activity_main.xml`	`android/app/src/main/res/layout/activity_main.xml`	
+`strings.xml`	`android/app/src/main/res/values/strings.xml`	
+`subertube_icon.xml`	`android/app/src/main/res/drawable/subertube_icon.xml`	
+`settings.gradle.kts`, `build.gradle.kts`, `gradle.properties`, `gradle-wrapper.properties`	ย้ายเข้า `android/`	
+blob ชื่อยาว (5,982 bytes)	`.github/workflows/android-build.yml` (ฉบับ Human Approval ใหม่)	
+— (สร้างใหม่)	`web/public/_headers` (CSP ครบตาม preflight)	
+
+KEEP (หนึ่งเรื่องหนึ่งฉบับ)
+`README.md` (Current Project State), `CI & Debug APK` → ย้ายเข้า `docs/02-workflow/`, `RESEARCH-2026-09-25.md`, `FINAL-SOURCE-STATUS-2026-09-25.md`, `FINAL-IMPLEMENTATION-INDEX.md`, `USER-DEPLOYMENT-HANDOFF.md`, `การประเมินทางเทคนิคก่อนการติดตั้ง APK`, `security-preflight.mjs`, `run-tests.mjs`, `release-integrity.mjs`, `package.json`, `_.gitignore`, `activity_main.xml` ฯลฯ
+
+---
+
+3. ลำดับการทำงาน (Re-check: ตรวจ → แก้ไข → ตรวจซ้ำ)
+
+```notranslate
+[รอบ 1] มองภาพรวม + สแกน tree + อ่านไฟล์สำคัญ     ✅ เสร็จ (รายงาน issue #12 + revised ฉบับนี้)
+[รอบ 2] อนุมัติ Manifest ฉบับแก้จากผู้ใช้            ⬜ รอยืนยัน
+[รอบ 3] รัน cleanup-repo.sh บน clone local          ⬜
+[รอบ 4] RE-SCAN: git ls-files → ต้องไม่มีชื่อพิการ  ⬜
+[รอบ 5] URL RECHECK → Malwarebytes URL Reputation   ⬜
+[รอบ 6] security-preflight.mjs + run-tests.mjs PASS  ⬜
+[รอบ 7] วาง .github/workflows/android-build.yml + _headers ⬜
+[รอบ 8] ตั้ง Environment 'production' + Required reviewers ⬜
+[รอบ 9] HUMAN RELEASE APPROVAL — ผู้ใช้ตรวจ diff แล้ว merge เอง ⬜
+```
+
+---
+
+4. GAP ที่ต้องตัดสินใจเพิ่ม (ถามก่อนทำ — กฎ No Guess)
+
+1. `src/` ที่ package.json อ้างถึง — มีอยู่ในเครื่อง local หรือไม่? (ส่งเพิ่ม / ลบออกจาก package.json / เขียนใหม่)
+2. `styles.css` หาย — สร้างใหม่หรือแก้ index.html ให้ inline style?
+3. `urls/youtube-url-map.md` — สร้างใหม่จาก URL Map ใน README ได้ทันที โดยไม่ต้องถาม (ขออนุมัติในฉบับนี้)
+4. Malwarebytes URL Reputation รอบปล่อย — ต้องการให้ผมสรุป URL ทั้งหมดที่ต้องตรวจเป็นรายการเดียวหรือไม่
+
+> หลักการสุดท้าย: ทุกการตัดสินใจต้องมี Human Authority — ฉบับนี้ผ่านการเทียบกับ tree จริงแล้วเท่านั้น
